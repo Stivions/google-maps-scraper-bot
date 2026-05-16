@@ -75,6 +75,30 @@ async function collectResultLinks(page, max) {
   return [];
 }
 
+async function handleGoogleConsent(page) {
+  try {
+    const clicked = await page.evaluate(() => {
+      const labels = ['Aceptar todo', 'Rechazar todo', 'Accept all', 'Reject all', 'I agree'];
+      const buttons = [...document.querySelectorAll('button, input[type="submit"]')];
+      for (const label of labels) {
+        const found = buttons.find((button) => {
+          const text = (button.innerText || button.value || button.getAttribute('aria-label') || '').trim();
+          return text.toLowerCase().includes(label.toLowerCase());
+        });
+        if (found) {
+          found.click();
+          return true;
+        }
+      }
+      return false;
+    });
+    if (clicked) {
+      await page.waitForLoadState('domcontentloaded', { timeout: 15000 }).catch(() => {});
+      await sleep(2500);
+    }
+  } catch {}
+}
+
 function extractFromAppState(page) {
   return page.evaluate(() => {
     try {
@@ -340,13 +364,11 @@ async function scrapeGoogleMaps(opts = {}) {
     const url = `https://www.google.com/maps/search/${encodeURIComponent(query)}${location ? '/@' + location + ',14z' : ''}?hl=${language}`;
     try { await page.goto(url, { waitUntil: 'networkidle', timeout: timeoutMs }); }
     catch { await sleep(3000); }
+    await handleGoogleConsent(page);
     await page.waitForSelector('[role="feed"], a[href*="/maps/place/"]', { timeout: 30000 }).catch(() => {});
     await sleep(3000);
 
-    try {
-      const cookieBtn = await page.$('button[aria-label*="Aceptar"], button[aria-label*="Rechazar"], form button');
-      if (cookieBtn) await cookieBtn.click({ timeout: 5000 });
-    } catch {}
+    await handleGoogleConsent(page);
 
     let items = await autoScroll(page, maxResults);
     if (items.length === 0) {
