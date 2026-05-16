@@ -1,0 +1,21 @@
+{
+  "name": "mass",
+  "version": "1.0.0",
+  "description": "Discord bot para scraping automatico de Google Maps",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js",
+    "bot": "node bot.js",
+    "maps": "node googlemaps.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "discord.js": "^14.26.4",
+    "dotenv": "^17.4.2",
+    "playwright": "^1.60.0"
+  }
+}
