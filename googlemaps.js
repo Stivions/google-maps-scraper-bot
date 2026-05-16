@@ -310,6 +310,7 @@ async function scrapeGoogleMaps(opts = {}) {
 
   const browser = await chromium.launch({
     headless,
+    executablePath: process.env.CHROMIUM_PATH || undefined,
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-blink-features=AutomationControlled', '--disable-web-security'],
   });
 
