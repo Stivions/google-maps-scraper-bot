@@ -19,6 +19,7 @@ const MAX_LIMIT = parseInt(process.env.MAPS_MAX_LIMIT || '100', 10);
 const LANGUAGE = process.env.MAPS_LANGUAGE || 'es';
 const HEADLESS = String(process.env.MAPS_HEADLESS || 'true').toLowerCase() !== 'false';
 const PROGRESS_EVERY = Math.max(1, parseInt(process.env.MAPS_PROGRESS_EVERY || '3', 10));
+const JOB_TIMEOUT_MS = parseInt(process.env.MAPS_JOB_TIMEOUT_MS || '240000', 10);
 
 if (!TOKEN) {
   console.error('[fatal] DISCORD_TOKEN is missing. Copy .env.example to .env and set it there.');
@@ -177,22 +178,27 @@ async function handleSearch(interaction) {
 
   try {
     let lastEdit = 0;
-    const results = await scrapeGoogleMaps({
-      query,
-      maxResults: limit,
-      headless: HEADLESS,
-      language: LANGUAGE,
-      location,
-      onProgress: async (progress) => {
-        if (!progress.name || progress.current % PROGRESS_EVERY !== 0) return;
-        const now = Date.now();
-        if (now - lastEdit < 3500) return;
-        lastEdit = now;
-        try {
-          await interaction.editReply(`Buscando "${query}"... ${progress.current}/${progress.total}\nUltimo: ${progress.name}`);
-        } catch {}
-      },
-    });
+    const results = await Promise.race([
+      scrapeGoogleMaps({
+        query,
+        maxResults: limit,
+        headless: HEADLESS,
+        language: LANGUAGE,
+        location,
+        onProgress: async (progress) => {
+          if (!progress.name || progress.current % PROGRESS_EVERY !== 0) return;
+          const now = Date.now();
+          if (now - lastEdit < 3500) return;
+          lastEdit = now;
+          try {
+            await interaction.editReply(`Buscando "${query}"... ${progress.current}/${progress.total}\nUltimo: ${progress.name}`);
+          } catch {}
+        },
+      }),
+      new Promise((_, reject) => {
+        setTimeout(() => reject(new Error(`La busqueda supero el timeout de ${Math.round(JOB_TIMEOUT_MS / 1000)}s`)), JOB_TIMEOUT_MS);
+      }),
+    ]);
 
     if (!results.length) {
       await interaction.editReply(`No encontre resultados para "${query}".`);
