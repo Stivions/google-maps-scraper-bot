@@ -219,7 +219,7 @@ async function handleSearch(interaction) {
   }
 }
 
-client.once('ready', async () => {
+client.once('clientReady', async () => {
   client.user.setActivity('/maps buscar', { type: ActivityType.Watching });
   console.log(`[discord] Logged in as ${client.user.tag}`);
 });
