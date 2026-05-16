@@ -1,6 +1,13 @@
 const { chromium } = require('playwright');
+const fs = require('fs');
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function normalizeLimit(value, max = 100) {
+  const parsed = parseInt(value || '20', 10);
+  if (!Number.isFinite(parsed) || parsed < 1) return 1;
+  return Math.min(parsed, max);
+}
 
 function safeGet(arr, ...path) {
   try {
@@ -16,6 +23,26 @@ function safeGet(arr, ...path) {
 function cleanStr(s) {
   if (!s) return '';
   return String(s).replace(/[\u200B-\u200D\uFEFF\uE000-\uF8FF]+/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function csvEscape(value) {
+  if (value === null || value === undefined) return '';
+  const raw = typeof value === 'object' ? JSON.stringify(value) : String(value);
+  return `"${raw.replace(/"/g, '""')}"`;
+}
+
+function toCsv(rows) {
+  const columns = [
+    'index', 'name', 'category', 'categories', 'rating', 'reviewCount',
+    'phone', 'website', 'address', 'latitude', 'longitude', 'placeId',
+    'cid', 'status', 'timezone', 'priceRange', 'plusCode', 'link',
+    'thumbnail', 'reviewsLink', 'menu', 'description',
+  ];
+  const lines = [columns.join(',')];
+  for (const row of rows) {
+    lines.push(columns.map((key) => csvEscape(row[key])).join(','));
+  }
+  return lines.join('\n');
 }
 
 async function autoScroll(page, max) {
@@ -270,7 +297,16 @@ async function scrapePlace(page) {
 }
 
 async function scrapeGoogleMaps(opts = {}) {
-  const { query = 'restaurantes en Madrid', maxResults = 40, headless = true, location = '', language = 'es', onProgress = null, outputPath = null } = opts;
+  const {
+    query = 'restaurantes en Madrid',
+    maxResults = 40,
+    headless = true,
+    location = '',
+    language = 'es',
+    onProgress = null,
+    outputPath = null,
+    timeoutMs = parseInt(process.env.MAPS_TIMEOUT_MS || '90000', 10),
+  } = opts;
 
   const browser = await chromium.launch({
     headless,
@@ -288,7 +324,7 @@ async function scrapeGoogleMaps(opts = {}) {
     globalPage = page;
 
     const url = `https://www.google.com/maps/search/${encodeURIComponent(query)}${location ? '/@' + location + ',14z' : ''}?hl=${language}`;
-    try { await page.goto(url, { waitUntil: 'networkidle', timeout: 60000 }); }
+    try { await page.goto(url, { waitUntil: 'networkidle', timeout: timeoutMs }); }
     catch { await sleep(3000); }
     await page.waitForSelector('[role="feed"]', { timeout: 30000 }).catch(() => {});
     await sleep(3000);
@@ -329,7 +365,11 @@ async function scrapeGoogleMaps(opts = {}) {
     }
 
     if (outputPath) {
-      require('fs').writeFileSync(outputPath, JSON.stringify(results, null, 2), 'utf-8');
+      if (String(outputPath).toLowerCase().endsWith('.csv')) {
+        fs.writeFileSync(outputPath, toCsv(results), 'utf-8');
+      } else {
+        fs.writeFileSync(outputPath, JSON.stringify(results, null, 2), 'utf-8');
+      }
     }
 
     return results;
@@ -373,7 +413,7 @@ Uso: node googlemaps.js [opciones]
 
   scrapeGoogleMaps({
     query: params.q || params.query,
-    maxResults: parseInt(params.max || params.limit || '40', 10),
+    maxResults: normalizeLimit(params.max || params.limit || '40', 500),
     headless: params.headless !== 'false',
     location: params.location || '',
     language: params.lang || 'es',
@@ -386,4 +426,4 @@ Uso: node googlemaps.js [opciones]
     .catch(e => { console.error('[FATAL]', e.message); process.exit(1); });
 }
 
-module.exports = { scrapeGoogleMaps };
+module.exports = { scrapeGoogleMaps, toCsv, normalizeLimit };

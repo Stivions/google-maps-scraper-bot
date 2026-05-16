@@ -1,5 +1,7 @@
 node_modules/
 .env
+.env.*
+!.env.example
 *.json
 !package.json
 !package-lock.json
@@ -8,3 +10,9 @@ debug_*.html
 *.csv
 resultados*.json
 appstate_*.json
+output/
+data/
+logs/
+*.log
+wss.js
+email.js

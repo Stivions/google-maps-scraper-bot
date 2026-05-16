@@ -1,13 +1,14 @@
 {
-  "name": "mass",
+  "name": "google-maps-scraper-discord-bot",
   "version": "1.0.0",
-  "description": "Discord bot para scraping automatico de Google Maps",
+  "description": "Discord slash-command bot para scraping automatico de Google Maps",
   "main": "bot.js",
   "scripts": {
     "start": "node bot.js",
     "bot": "node bot.js",
     "maps": "node googlemaps.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "deploy:commands": "node bot.js --deploy-commands",
+    "check": "node --check bot.js && node --check googlemaps.js"
   },
   "keywords": [],
   "author": "",
